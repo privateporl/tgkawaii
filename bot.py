@@ -8,6 +8,7 @@
 """
 import asyncio
 import json
+from datetime import datetime, timezone
 import logging
 import os
 import re
@@ -35,6 +36,12 @@ if not BOT_TOKEN:
 OWNER_ID = int(os.getenv("OWNER_ID", "0") or 0)  # необязательно
 
 STATE_FILE = Path(__file__).with_name("state.json")
+
+# Трогаем только сообщения, написанные ПОСЛЕ запуска бота.
+START_TIME = datetime.now(timezone.utc)
+# Сообщения старше этого возраста (в секундах) тоже пропускаем: например, если пропадала сеть
+# и Telegram доставил накопившееся разом. 0 = не ограничивать.
+MAX_MESSAGE_AGE = int(os.getenv("MAX_MESSAGE_AGE", "120") or 0)
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
 log = logging.getLogger("kawaii")
@@ -210,6 +217,14 @@ async def on_business_message(message: Message, bot: Bot) -> None:
     if (message.chat.id, message.message_id) in sent_by_bot:
         return
 
+    # Старые сообщения (написанные до запуска бота или давно) не трогаем
+    msg_date = message.date if message.date.tzinfo else message.date.replace(tzinfo=timezone.utc)
+    age = (datetime.now(timezone.utc) - msg_date).total_seconds()
+    if msg_date < START_TIME or (MAX_MESSAGE_AGE and age > MAX_MESSAGE_AGE):
+        log.info("Пропускаю старое сообщение (возраст %d с, написано до запуска: %s)",
+                 age, msg_date < START_TIME)
+        return
+
     owner = await owner_of(bot, bcid)
     if owner is None or message.from_user.id != owner:
         return  # пишет собеседник, а не ты
@@ -320,6 +335,7 @@ async def main() -> None:
     await dp.start_polling(
         bot,
         allowed_updates=["message", "business_connection", "business_message"],
+        drop_pending_updates=True,  # то, что накопилось, пока бот был выключен, не обрабатываем
     )
 
 
