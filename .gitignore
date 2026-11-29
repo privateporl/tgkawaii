@@ -1,0 +1,26 @@
+# Секреты: токен бота и настройки. НЕ коммитить!
+.env
+
+# Состояние бота (id аккаунтов и чатов)
+state.json
+
+# Сессии Telegram (если когда-нибудь будет юзербот на Telethon)
+*.session
+*.session-journal
+
+# Виртуальное окружение Python
+venv/
+.venv/
+
+# Кеш Python
+__pycache__/
+*.py[cod]
+
+# Логи
+*.log
+
+# Редакторы и система
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
